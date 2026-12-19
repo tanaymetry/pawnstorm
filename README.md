@@ -13,7 +13,7 @@ Works on Windows, macOS and Linux. You only need Python 3.9+.
 python -m pip install .
 
 # or straight from a git URL, without ever cloning it yourself
-python -m pip install "git+https://github.com/you/pawnstorm.git"
+python -m pip install "git+https://github.com/tanaymetry/pawnstorm.git"
 ```
 
 > Linux only: some distros ship Tk separately — `sudo apt install python3-tk`
