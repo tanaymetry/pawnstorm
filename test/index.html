@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pawnstorm test board (chessboard.js style)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; padding: 20px; }
+  .banner { margin-bottom: 10px; font-size: 16px; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 48px);
+    grid-template-rows: repeat(8, 48px);
+    border: 4px solid #333;
+    user-select: none;
+  }
+  .square { width: 48px; height: 48px; position: relative; }
+  .square.light { background: #eeeed2; }
+  .square.dark { background: #769656; }
+  .square.selected { outline: 3px solid #ffd166; outline-offset: -3px; }
+  .piece {
+    position: absolute; inset: 4px; width: 40px; height: 40px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: bold; cursor: pointer;
+  }
+  .wp { color: #ffffff; background: rgba(255, 255, 255, 0.85); text-shadow: 0 0 4px #000000; }
+  .bp { color: #1a1a1a; background: rgba(0, 0, 0, 0.55); }
+</style>
+</head>
+<body>
+  <div class="banner">Pawnstorm test board &mdash; click a piece, then its destination square.</div>
+  <div id="board"></div>
+<script>
+(function () {
+  var files = "abcdefgh";
+
+  // Pieces keyed by square index 0..63 (a1 = 0): 'PNBRQK' white, 'pnbrqk' black.
+  var pieces = [];
+  var turn = "w";
+  var selected = null;
+  var overFlag = false;
+
+  var START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+
+  function squareIndex(file, rank) { return (rank - 1) * 8 + files.indexOf(file); }
+  function squareName(index) { return files[index % 8] + String(Math.floor(index / 8) + 1); }
+  function colorOf(piece) { return piece === piece.toUpperCase() ? "w" : "b"; }
+
+  function parseFenPlacement(fen) {
+    // Square indexing matches python-chess: a1 = 0 ... h8 = 63.
+    var board = new Array(64);
+    for (var i = 0; i < 64; i++) board[i] = null;
+    var rows = fen.split(" ")[0].split("/");
+    for (var r = 0; r < 8; r++) {
+      var base = (7 - r) * 8; // FEN row 0 is rank 8 -> indices 56..63
+      var col = 0;
+      var row = rows[r];
+      for (var i = 0; i < row.length; i++) {
+        var ch = row[i];
+        if (ch >= "1" && ch <= "8") {
+          col += parseInt(ch, 10);
+        } else {
+          board[base + col] = ch;
+          col += 1;
+        }
+      }
+    }
+    return board;
+  }
+
+  function buildFen() {
+    var rows = [];
+    for (var r = 0; r < 8; r++) {
+      var row = "";
+      var empty = 0;
+      for (var f = 0; f < 8; f++) {
+        var piece = pieces[(7 - r) * 8 + f]; // render rank 8 down to rank 1
+        if (piece === null) {
+          empty += 1;
+          continue;
+        }
+        if (empty > 0) {
+          row += empty;
+          empty = 0;
+        }
+        row += piece;
+      }
+      if (empty > 0) row += empty;
+      rows.push(row);
+    }
+    return rows.join("/") + " " + turn + " - - 0 1";
+  }
+
+  function render() {
+    var boardEl = document.getElementById("board");
+    boardEl.innerHTML = "";
+    for (var r = 0; r < 8; r++) {
+      for (var f = 0; f < 8; f++) {
+        var index = (7 - r) * 8 + f;
+        var name = squareName(index);
+        var square = document.createElement("div");
+        square.className = "square " +
+          ((r + f) % 2 === 0 ? "light" : "dark") + " square-" + name;
+        if (selected === index) square.classList.add("selected");
+        var piece = pieces[index];
+        if (piece !== null) {
+          var pieceEl = document.createElement("div");
+          pieceEl.className = "piece " + (colorOf(piece) === "w" ? "w" : "b") + piece.toUpperCase();
+          pieceEl.setAttribute("data-square", name);
+          pieceEl.textContent = piece;
+          square.appendChild(pieceEl);
+        }
+        boardEl.appendChild(square);
+      }
+    }
+  }
+
+  function applyMove(uci) {
+    uci = String(uci);
+    var from = squareIndex(uci[0], parseInt(uci[1], 10));
+    var to = squareIndex(uci[2], parseInt(uci[3], 10));
+    var piece = pieces[from];
+    var promotion = uci.length === 5 ? uci[4].toUpperCase() : null;
+
+    pieces[to] = promotion || piece;
+    pieces[from] = null;
+    turn = turn === "w" ? "b" : "w";
+    selected = null;
+  }
+
+  window._pawnstorm = {
+    get fen() { return buildFen(); },
+    get over() { return !!overFlag; },
+  };
+
+  document.getElementById("board").addEventListener("click", function (event) {
+    if (overFlag) return;
+    var square = event.target.closest(".square");
+    if (!square) return;
+    var match = square.className.match(/\bsquare-([a-h][1-8])\b/);
+    if (!match) return;
+    var index = squareIndex(match[1][0], parseInt(match[1][1], 10));
+
+    if (selected === null) {
+      if (pieces[index] !== null && colorOf(pieces[index]) === turn) {
+        selected = index;
+        render();
+      }
+    } else {
+      applyMove(squareName(selected) + match[1]);
+      render();
+    }
+  }, true);
+
+  pieces = parseFenPlacement(START);
+  render();
+})();
+</script>
+</body>
+</html>
